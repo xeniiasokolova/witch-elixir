@@ -1,0 +1,122 @@
+import { network } from '#network';
+import { Application, Container } from 'pixi.js';
+import { settings } from './settings';
+import { GameScene } from './scenes/GameScene';
+import { Packshot } from './scenes/Packshot';
+import { loadImages } from './core/images';
+import { fitScreen } from './core/layout';
+import { sound } from './core/sound';
+import { version } from './core/version';
+import { Hud } from './ui/Hud';
+import { MisclickLayer } from './ui/MisclickLayer';
+
+async function start() {
+  const host = document.querySelector('#app');
+  if (!host) throw new Error('#app element is missing');
+
+  const app = new Application();
+  try {
+    await app.init({
+      // Follow the container, not the window, so the game also fits an iframe.
+      resizeTo: host,
+      background: settings.colors.background,
+      preference: 'webgl',
+      antialias: true,
+      autoDensity: true,
+      resolution: Math.min(window.devicePixelRatio, settings.maxPixelRatio),
+    });
+  } catch {
+    // Without WebGL there is no game, but the ad still shows the logo and the button.
+    new Hud(() => network.openStore()).showGame();
+    return;
+  }
+  host.appendChild(app.canvas);
+
+  const root = new Container();
+  app.stage.addChild(root);
+  let layout = fitScreen(app.screen, root);
+
+  void sound.load();
+  const images = await loadImages();
+  let game;
+  let packshot = null;
+
+  const misclick = new MisclickLayer();
+  const hud = new Hud(() => {
+    // After the game this button works the same way as a tap on the layer.
+    if (misclick.active) misclick.tap();
+    else network.openStore();
+  });
+
+  const showPackshot = (result) => {
+    packshot = new Packshot(result, images.logo, layout, () => {
+      network.gameRetry();
+      newGame();
+    });
+    root.addChild(packshot.view);
+    hud.showPackshot();
+  };
+
+  const endGame = (result) => {
+    network.gameEnd();
+    if (!version.misclickLayer) {
+      showPackshot(result);
+      return;
+    }
+    misclick.show(() => {
+      network.openStore();
+      // The player is in the store now and sees the packshot after coming back.
+      showPackshot(result);
+    });
+  };
+
+  const newGame = () => {
+    game?.view.destroy({ children: true });
+    packshot?.view.destroy({ children: true });
+    packshot = null;
+    game = new GameScene(layout, endGame);
+    root.addChild(game.view);
+    hud.showStart();
+    // Lets the browser console inspect the game, removed from the final build.
+    if (import.meta.env.DEV) Object.assign(window, { game });
+  };
+  newGame();
+
+  app.renderer.on('resize', () => {
+    layout = fitScreen(app.screen, root);
+    game.arrange(layout);
+    packshot?.arrange(layout);
+  });
+
+  app.canvas.addEventListener('pointerdown', () => {
+    if (game.state !== 'ready') return;
+    game.start();
+    hud.showGame();
+  });
+
+  // Phones allow sound only when the finger is lifted, computers on press.
+  for (const event of ['pointerdown', 'pointerup']) {
+    window.addEventListener(event, () => sound.unlock());
+  }
+
+  app.ticker.add((ticker) => {
+    const dt = ticker.deltaMS / 1000;
+    game.update(dt);
+    packshot?.update(dt);
+  });
+
+  const updatePause = () => {
+    const paused = document.hidden || !network.isVisible();
+    sound.setPaused(paused);
+    if (paused) app.ticker.stop();
+    else app.ticker.start();
+  };
+  document.addEventListener('visibilitychange', updatePause);
+  network.onVisibilityChange(updatePause);
+  updatePause();
+
+  network.gameReady();
+}
+
+document.body.style.background = settings.colors.background;
+network.whenReady(() => void start());
