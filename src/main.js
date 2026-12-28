@@ -4,7 +4,7 @@ import { settings } from './settings';
 import { GameScene } from './scenes/GameScene';
 import { Packshot } from './scenes/Packshot';
 import { loadImages } from './core/images';
-import { fitScreen } from './core/layout';
+import { applyLayout, createLayout } from './core/layout';
 import { sound } from './core/sound';
 import { version } from './core/version';
 import { Hud } from './ui/Hud';
@@ -34,7 +34,8 @@ async function start() {
 
   const root = new Container();
   app.stage.addChild(root);
-  let layout = fitScreen(app.screen, root);
+  let layout = createLayout(app.screen);
+  applyLayout(layout, root);
 
   void sound.load();
   const images = await loadImages();
@@ -83,15 +84,20 @@ async function start() {
   newGame();
 
   app.renderer.on('resize', () => {
-    layout = fitScreen(app.screen, root);
+    layout = createLayout(app.screen);
+    applyLayout(layout, root);
     game.arrange(layout);
     packshot?.arrange(layout);
   });
 
-  app.canvas.addEventListener('pointerdown', () => {
-    if (game.state !== 'ready') return;
-    game.start();
-    hud.showGame();
+  app.canvas.addEventListener('pointerdown', (event) => {
+    if (game.state === 'ready') {
+      game.start();
+      hud.showGame();
+    }
+    // From the pixels of the screen to the units of the game area.
+    const { left, top } = app.canvas.getBoundingClientRect();
+    game.tap(root.toLocal({ x: event.clientX - left, y: event.clientY - top }));
   });
 
   // Phones allow sound only when the finger is lifted, computers on press.

@@ -1,3 +1,8 @@
+/* Size of one game unit on the screen, src/core/layout.js keeps it up to date. */
+:root {
+  --unit: 0.6px;
+}
+
 html,
 body,
 #app {
@@ -28,21 +33,12 @@ canvas {
 
 /* The logo with the "play now" button of the same width under it. */
 #brand {
-  /*
-   * Grows with the game area, 720 x 1280 in portrait and 1280 x 720 in landscape,
-   * so the logo keeps its size next to the flasks. The minimum keeps the button easy to tap.
-   */
-  --width: max(84px, min(27vw, 15.2vh));
+  /* Grows with the game, but the button always stays easy to tap. */
+  --width: max(84px, calc(var(--unit) * 180));
   top: calc(var(--gap) + var(--controls-top, 0px) + env(safe-area-inset-top));
   width: var(--width);
   /* Taps go through the logo to the game. */
   pointer-events: none;
-}
-
-@media (orientation: landscape) {
-  #brand {
-    --width: max(84px, min(15.2vw, 27vh));
-  }
 }
 
 #logo {

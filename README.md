@@ -13,6 +13,7 @@ npm install
 npm run dev             # local server
 npm run build           # every version for every ad network
 npm run build -- unity  # only the listed networks
+npm run level           # checks that the level can be solved
 ```
 
 Built with PixiJS 8, JavaScript and Vite.

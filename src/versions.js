@@ -12,7 +12,8 @@ export const versions = [
     // The "play now" button under the logo during the game.
     playButton: true,
     // Seconds between the end of the game and the packshot or the misclick layer.
-    delayWin: 2.2,
+    // The princess needs a moment to appear, so the victory takes longer.
+    delayWin: 3,
     delayLose: 1,
   },
 
@@ -22,7 +23,7 @@ export const versions = [
     name: 'misclick',
     misclickLayer: true,
     playButton: true,
-    delayWin: 2.2,
+    delayWin: 3,
     delayLose: 1,
   },
 ];

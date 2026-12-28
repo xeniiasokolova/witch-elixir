@@ -6,10 +6,14 @@ import { sound } from '../core/sound';
 
 const FADE_TIME = 0.35;
 const BUTTON = { width: 440, height: 130 };
+// Vertical places in the block, 0 is its middle.
+const PLACES = { logo: -270, message: -35, button: 135, replay: 300 };
+const BLOCK = { width: 560, height: 860, logoWidth: 480, maxScale: 1.15 };
 
 /** Final screen with the call to action, shown over the stopped game. */
 export class Packshot {
   view = new Container({ alpha: 0 });
+  block = new Container();
   button = new Container();
   time = 0;
 
@@ -38,19 +42,20 @@ export class Packshot {
     this.replay.hitArea = new Rectangle(-160, -55, 320, 110);
     this.makeTappable(this.replay, onReplay);
 
-    this.view.addChild(shade, this.logo, this.message, this.button, this.replay);
+    this.logo.scale.set(BLOCK.logoWidth / logoTexture.width);
+    for (const name of Object.keys(PLACES)) this[name].y = PLACES[name];
+    this.block.addChild(this.logo, this.message, this.button, this.replay);
+    this.view.addChild(shade, this.block);
     this.arrange(layout);
     // Protects the buttons from a tap that was meant for the game.
     this.view.interactiveChildren = false;
   }
 
-  arrange({ width, packshot }) {
-    const x = width / 2;
-    this.logo.scale.set(packshot.logoWidth / this.logo.texture.width);
-    this.logo.position.set(x, packshot.logo);
-    this.message.position.set(x, packshot.message);
-    this.button.position.set(x, packshot.button);
-    this.replay.position.set(x, packshot.replay);
+  /** All parts keep their places, the whole block is fitted into the screen. */
+  arrange({ width, height }) {
+    this.block.position.set(width / 2, height / 2);
+    const fit = Math.min(width / BLOCK.width, height / BLOCK.height);
+    this.block.scale.set(Math.min(fit, BLOCK.maxScale));
   }
 
   update(dt) {

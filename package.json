@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node tools/build.mjs"
+    "build": "node tools/build.mjs",
+    "level": "node tools/check-level.mjs"
   },
   "dependencies": {
     "pixi.js": "^8.24.0"
