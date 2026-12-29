@@ -4,7 +4,7 @@ A playable ad in the liquid sort genre. The witch stirs her brew and waits for t
 
 **[▶ Play in the browser](https://xeniiasokolova.github.io/witch-elixir/)**, on a phone or a computer. There is also a [version with the misclick layer](https://xeniiasokolova.github.io/witch-elixir/misclick/).
 
-<img src="docs/preview.gif" width="270" alt="Gameplay from the first pour to the packshot">
+<img src="docs/preview.webp" width="270" alt="Gameplay from the first pour to the packshot">
 
 ## Highlights
 
