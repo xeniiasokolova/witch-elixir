@@ -51,6 +51,7 @@ async function start() {
   const hud = new Hud(() => {
     // After the game this button works the same way as a tap on the layer.
     if (misclick.active) misclick.tap();
+    else if (network.needsGameFirst && game.state === 'ready') game.start();
     else network.openStore();
   });
 
@@ -76,7 +77,7 @@ async function start() {
 
   const game = new GameScene(layout, endGame);
   root.addChild(game.view);
-  hud.showStart();
+  hud.showGame();
   // Lets the browser console inspect the game, removed from the final build.
   if (import.meta.env.DEV) Object.assign(window, { app, game, background });
 
@@ -89,10 +90,7 @@ async function start() {
   });
 
   app.canvas.addEventListener('pointerdown', (event) => {
-    if (game.state === 'ready') {
-      game.start();
-      hud.showGame();
-    }
+    game.start();
     // From the pixels of the screen to the units of the game area.
     const { left, top } = app.canvas.getBoundingClientRect();
     game.tap(root.toLocal({ x: event.clientX - left, y: event.clientY - top }));

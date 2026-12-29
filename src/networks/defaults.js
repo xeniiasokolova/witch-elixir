@@ -16,6 +16,8 @@ export const defaults = {
   gameReady() {},
   gameEnd() {},
 
+  /** The very first tap must start the game, even if it hits the "play now" button. */
+  needsGameFirst: false,
   openStore() {},
 };
 

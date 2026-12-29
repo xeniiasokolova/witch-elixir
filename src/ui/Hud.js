@@ -27,13 +27,8 @@ export class Hud {
     setupSoundButton(this.soundButton);
   }
 
-  /** Before the first tap: ad networks do not let it open the store. */
-  showStart() {
-    this.logo.hidden = false;
-    this.playButton.hidden = true;
-  }
-
   showGame() {
+    this.logo.hidden = false;
     this.playButton.hidden = !version.playButton;
   }
 

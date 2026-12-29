@@ -73,7 +73,7 @@ The result is saved to `dist/<version>/<network>/`.
 
 - The calls of each network live in [src/networks](src/networks), and a build contains only the ones it needs.
 - Package formats, size limits and page tags are listed in [tools/networks.mjs](tools/networks.mjs). The build stops if a file is too large or contains something the network rejects.
-- The game waits until the ad is visible, pauses with the sound when it is covered, and never opens the store on the first tap.
+- The game waits until the ad is visible, pauses with the sound when it is covered, and in AppLovin and Unity the very first tap starts the game instead of opening the store.
 - Unity gets only the `packshot` version, because it allows the store to open only from a visible button.
 - Store links for AppLovin and Unity are set in `storeUrls` in [src/settings.js](src/settings.js). The other networks take the link from the ad account.
 

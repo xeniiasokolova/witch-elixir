@@ -22,6 +22,8 @@ export const network = {
     window.mraid?.addEventListener('viewableChange', listener);
   },
 
+  needsGameFirst: true,
+
   openStore() {
     const isAndroid = /android/i.test(navigator.userAgent);
     if (window.mraid) window.mraid.open(isAndroid ? storeUrls.android : storeUrls.ios);
