@@ -1,5 +1,6 @@
 import { Graphics } from 'pixi.js';
 import { settings } from '../settings';
+import { sound } from '../core/sound';
 import { clamp, lerp, ease } from '../utils/math';
 import { lip, pouringAngle } from '../utils/liquid';
 
@@ -12,6 +13,8 @@ export class Pour {
   received = 0;
   flowing = true;
   splashTimer = 0;
+  /** Stops the sound of the stream. */
+  stopSound = null;
 
   /** side is 1 when the source tilts to the right. */
   constructor(source, target, size, side, effects) {
@@ -54,6 +57,7 @@ export class Pour {
     // Only once: while the source returns, the target may already take part in another pour.
     if (this.flowing && this.time >= this.flowEnd) {
       this.flowing = false;
+      this.stopSound?.(0.15);
       this.target.busy = false;
       this.target.filling = false;
       this.target.push(this.side * 0.9);
@@ -141,6 +145,7 @@ export class Pour {
     const { fallTime } = settings.pour;
     if (flow < fallTime || flow > this.flowTime + fallTime) return;
     const { target, effects } = this;
+    this.stopSound ??= sound.play('pour', { rate: 0.92 + Math.random() * 0.2 });
     target.filling = true;
     target.liquid.excite(0.55);
     target.liquid.ripple = Math.min(1, target.liquid.ripple + dt * 9);

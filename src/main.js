@@ -1,10 +1,12 @@
 import { network } from '#network';
 import { Application, Container } from 'pixi.js';
 import { settings } from './settings';
+import { Background } from './entities/Background';
 import { GameScene } from './scenes/GameScene';
 import { Packshot } from './scenes/Packshot';
 import { loadImages } from './core/images';
 import { applyLayout, createLayout } from './core/layout';
+import { Quality, startResolution } from './core/quality';
 import { sound } from './core/sound';
 import { version } from './core/version';
 import { Hud } from './ui/Hud';
@@ -23,7 +25,7 @@ async function start() {
       preference: 'webgl',
       antialias: true,
       autoDensity: true,
-      resolution: Math.min(window.devicePixelRatio, settings.maxPixelRatio),
+      resolution: startResolution(host),
     });
   } catch {
     // Without WebGL there is no game, but the ad still shows the logo and the button.
@@ -39,7 +41,10 @@ async function start() {
 
   void sound.load();
   const images = await loadImages();
-  let game;
+  const background = new Background(app.renderer);
+  background.arrange(layout);
+  root.addChild(background.view);
+  const quality = new Quality(app.renderer);
   let packshot = null;
 
   const misclick = new MisclickLayer();
@@ -50,12 +55,10 @@ async function start() {
   });
 
   const showPackshot = (result) => {
-    packshot = new Packshot(result, images.logo, layout, () => {
-      network.gameRetry();
-      newGame();
-    });
+    packshot = new Packshot(result, images.logo, layout);
     root.addChild(packshot.view);
     hud.showPackshot();
+    sound.finish();
   };
 
   const endGame = (result) => {
@@ -71,21 +74,16 @@ async function start() {
     });
   };
 
-  const newGame = () => {
-    game?.view.destroy({ children: true });
-    packshot?.view.destroy({ children: true });
-    packshot = null;
-    game = new GameScene(layout, endGame);
-    root.addChild(game.view);
-    hud.showStart();
-    // Lets the browser console inspect the game, removed from the final build.
-    if (import.meta.env.DEV) Object.assign(window, { game });
-  };
-  newGame();
+  const game = new GameScene(layout, endGame);
+  root.addChild(game.view);
+  hud.showStart();
+  // Lets the browser console inspect the game, removed from the final build.
+  if (import.meta.env.DEV) Object.assign(window, { app, game, background });
 
   app.renderer.on('resize', () => {
     layout = createLayout(app.screen);
     applyLayout(layout, root);
+    background.arrange(layout);
     game.arrange(layout);
     packshot?.arrange(layout);
   });
@@ -107,8 +105,12 @@ async function start() {
 
   app.ticker.add((ticker) => {
     const dt = ticker.deltaMS / 1000;
+    background.update(dt);
     game.update(dt);
     packshot?.update(dt);
+    // The packshot has its own cauldron with the witch and hides the game.
+    game.view.alpha = 1 - (packshot?.view.alpha ?? 0);
+    quality.update(ticker.elapsedMS / 1000);
   });
 
   const updatePause = () => {

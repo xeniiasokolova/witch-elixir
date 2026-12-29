@@ -1,5 +1,6 @@
 import { Container, Graphics } from 'pixi.js';
 import { settings } from '../settings';
+import { sound } from '../core/sound';
 import { clamp } from '../utils/math';
 import { flaskProfile, profileToPolygon } from '../utils/flaskShape';
 import { surfaceLevel } from '../utils/liquid';
@@ -119,6 +120,7 @@ export class Flask {
     const { complete, text } = settings.colors;
     const color = settings.elixirs[this.topColor];
     const y = this.view.y - settings.flask.height;
+    sound.play('cork');
     this.effects.sparks(this.view.x, y, [complete, text, color]);
     this.push(1);
   }
@@ -140,27 +142,23 @@ export class Flask {
     }
     this.sloshSpeed -= (this.slosh * stiffness + this.sloshSpeed * damping) * dt;
     this.slosh = clamp(this.slosh + this.sloshSpeed * dt, -limit, limit);
+    // A swing that nobody can see any more ends, then the liquid needs no calculations.
+    if (Math.abs(this.slosh) < 0.0005 && Math.abs(this.sloshSpeed) < 0.005) {
+      this.slosh = 0;
+      this.sloshSpeed = 0;
+    }
     this.liquid.excite(Math.abs(this.sloshSpeed) * 0.35);
   }
 
   updateVapor(dt) {
-    // The cork keeps the vapor inside.
-    if (this.layers.length === 0 || this.cork) return;
+    // The cork keeps the vapor inside, and a tilted flask gives none.
+    if (this.layers.length === 0 || this.cork || Math.abs(this.angle) > 0.1) return;
     const { calm, active, alpha } = settings.vapor;
     this.vaporTimer += dt * (this.filling ? active : calm);
     while (this.vaporTimer > 1) {
       this.vaporTimer -= 1;
-      // The middle of the neck, wherever the flask is.
-      const height = settings.flask.height - 6;
-      const x = this.view.x + Math.sin(this.angle) * height;
-      const y = this.view.y - Math.cos(this.angle) * height;
-      this.effects.vapor(x, y, settings.elixirs[this.topColor], alpha);
+      this.effects.flaskVapor(this, settings.elixirs[this.topColor], alpha);
     }
-  }
-
-  destroy() {
-    this.liquid.destroy();
-    this.view.destroy({ children: true });
   }
 }
 

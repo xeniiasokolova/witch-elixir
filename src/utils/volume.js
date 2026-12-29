@@ -1,5 +1,16 @@
 // Draws shapes that look round: light comes from the top left, shade gathers at the bottom right.
 
+// Phones with iOS 15 and older cannot draw rounded rectangles themselves.
+Path2D.prototype.roundRect ??= function (x, y, width, height, radius) {
+  const size = Math.min(radius, width / 2, height / 2);
+  this.moveTo(x + size, y);
+  this.arcTo(x + width, y, x + width, y + height, size);
+  this.arcTo(x + width, y + height, x, y + height, size);
+  this.arcTo(x, y + height, x, y, size);
+  this.arcTo(x, y, x + width, y, size);
+  this.closePath();
+};
+
 /** A canvas where the units of the picture stay the same at any resolution. */
 export function createCanvas({ left, top, width, height, resolution }) {
   const canvas = document.createElement('canvas');
@@ -23,8 +34,11 @@ function overlay(context, picture, x = 0) {
  * Fills the path as one soft body, even when it consists of several shapes.
  * The picture of everything around the body throws a blurred shadow inside of it:
  * a dark one from the bottom right and a light one from the top left.
+ *
+ * cast is the shadow of the body on everything that has been painted before.
  */
-export function drawVolume(context, area, path, { color, light, shade, depth }) {
+export function drawVolume(context, area, path, options) {
+  const { color, light, shade, depth, cast } = options;
   const body = createCanvas(area);
   body.context.fillStyle = color;
   body.context.fill(path);
@@ -38,10 +52,11 @@ export function drawVolume(context, area, path, { color, light, shade, depth }) 
   const away = body.canvas.width * 2;
   body.context.globalCompositeOperation = 'source-atop';
   const size = depth * area.resolution;
-  for (const { tone, offset, blur } of [
+  const tones = [
     { tone: shade, offset: -0.6, blur: 1.5 },
     { tone: light, offset: 0.35, blur: 0.8 },
-  ]) {
+  ];
+  for (const { tone, offset, blur } of tones) {
     // Shadows ignore the scale of the canvas, so their sizes are in pixels.
     body.context.shadowColor = tone;
     body.context.shadowBlur = size * blur;
@@ -50,6 +65,16 @@ export function drawVolume(context, area, path, { color, light, shade, depth }) 
     overlay(body.context, around.canvas, -away);
   }
 
+  if (cast) {
+    context.save();
+    context.globalCompositeOperation = 'source-atop';
+    context.shadowColor = cast.color;
+    context.shadowBlur = cast.size * area.resolution;
+    context.shadowOffsetX = away + cast.size * 0.25 * area.resolution;
+    context.shadowOffsetY = cast.size * 0.6 * area.resolution;
+    overlay(context, body.canvas, -away);
+    context.restore();
+  }
   overlay(context, body.canvas);
 }
 

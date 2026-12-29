@@ -6,7 +6,7 @@ const CROSS = '<path d="M16.5 9.5l5 5M21.5 9.5l-5 5"></path>';
 
 /**
  * The button is an HTML element above the canvas,
- * so a tap on it never starts the game or moves the crowd.
+ * so a tap on it never starts the game or touches the flasks.
  */
 export function setupSoundButton(button) {
   const draw = () => {

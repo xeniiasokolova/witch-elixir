@@ -1,23 +1,16 @@
 import { Container } from 'pixi.js';
 import { settings } from '../settings';
+import { Cauldron } from '../entities/Cauldron';
 import { Effects } from '../entities/Effects';
 import { Flask } from '../entities/Flask';
-import { Heroine } from '../entities/Heroine';
 import { Pour } from '../entities/Pour';
 import { Shadow } from '../entities/Shadow';
 import { Wisp } from '../entities/Wisp';
 import { flaskPlaces } from '../core/layout';
+import { sound } from '../core/sound';
 import { version } from '../core/version';
-import { hintTaps } from '../game/hint';
-import {
-  CAPACITY,
-  isComplete,
-  isSolved,
-  parseLevel,
-  pour,
-  pourSize,
-  usefulMoves,
-} from '../game/rules';
+import { Adviser } from '../game/hint';
+import { CAPACITY, isComplete, isSolved, parseLevel, pour, pourSize } from '../game/rules';
 import { Hand } from '../ui/Hand';
 
 // Seconds between the last move and the end of the game.
@@ -30,19 +23,22 @@ export class GameScene {
   /** Seconds since the last tap and since the first one. */
   idleTime = 0;
   playTime = 0;
+  /** Seconds before the hand appears, the first time at once. */
+  hintTimer = 0;
   finishTimer = 0;
 
   shadowLayer = new Container();
-  /** The shadows of the flasks, in the same order. */
-  shadows = [];
   flaskLayer = new Container();
   effects = new Effects();
-  heroine = new Heroine(this.effects);
+  cauldron = new Cauldron(this.effects);
   hand = new Hand();
 
   /** The rules know the result of a move at once, the pours show it later. */
-  content = [];
-  flasks = [];
+  content = parseLevel(settings.level);
+  adviser = new Adviser(this.content);
+  flasks = this.content.map((colors) => new Flask(colors, this.effects));
+  /** The shadows of the flasks, in the same order. */
+  shadows = this.content.map(() => new Shadow());
   pours = [];
   wisps = [];
   selected = null;
@@ -51,24 +47,12 @@ export class GameScene {
 
   /** onEnd is called once, after the final animation. */
   constructor(layout, onEnd) {
-    this.layout = layout;
     this.onEnd = onEnd;
-    this.view.addChild(this.shadowLayer, this.heroine.view, this.flaskLayer);
+    this.view.addChild(this.shadowLayer, this.cauldron.view, this.flaskLayer);
     this.view.addChild(this.effects.view, this.hand.view);
-    this.loadLevel();
-  }
-
-  loadLevel() {
-    this.content = parseLevel(settings.level);
-    for (const flask of this.flasks) flask.destroy();
-    this.flasks = this.content.map((colors) => new Flask(colors, this.effects));
     this.flaskLayer.addChild(...this.flasks.map((flask) => flask.view));
-    for (const shadow of this.shadows) shadow.view.destroy();
-    this.shadows = this.content.map(() => new Shadow());
     this.shadowLayer.addChild(...this.shadows.map((shadow) => shadow.view));
-    this.selected = null;
-    this.taps = [];
-    this.arrange(this.layout);
+    this.arrange(layout);
     this.update(0);
   }
 
@@ -78,17 +62,21 @@ export class GameScene {
     flaskPlaces(this.flasks.length, layout.rows).forEach((place, i) => {
       this.flasks[i].home = place;
     });
-    this.heroine.home = layout.frog;
+    this.cauldron.home = layout.cauldron;
   }
 
   start() {
-    if (this.state === 'ready') this.state = 'playing';
+    if (this.state !== 'ready') return;
+    this.state = 'playing';
+    sound.loop('music', settings.sound.music);
+    sound.loop('brew', settings.sound.brew.calm);
   }
 
   /** The whole place of the flask reacts to a tap, not only the glass. */
   tap({ x, y }) {
     if (this.state !== 'playing') return;
     this.idleTime = 0;
+    this.hintTimer = settings.timing.hint;
     this.hand.hide();
     const halfWidth = settings.layout.gap / 2;
     const index = this.flasks.findIndex(({ home }) => {
@@ -110,11 +98,12 @@ export class GameScene {
       flask.update(dt);
       this.shadows[i].update(flask.home, settings.flask.bodyWidth, flask.view);
     });
-    // The frog watches the flask that moves or is going to move.
-    this.heroine.target = (this.pours[0]?.source ?? this.flasks[this.selected])?.view ?? null;
+    // The witch watches the flask that moves or is going to move.
+    this.cauldron.target = (this.pours[0]?.source ?? this.flasks[this.selected])?.view ?? null;
     this.updateWisps(dt);
-    this.heroine.update(dt);
+    this.cauldron.update(dt);
     this.effects.update(dt);
+    this.adviser.update();
     this.updateHint(dt);
     this.checkEnd(dt);
 
@@ -123,12 +112,12 @@ export class GameScene {
     if (this.endTimer <= 0) this.onEnd(this.state);
   }
 
-  /** The finished elixir is closed and its magic flies to the frog. */
+  /** The finished elixir is closed and its magic flies to the cauldron. */
   closeFlask(flask) {
     flask.close();
     const from = () => ({ x: flask.home.x, y: flask.home.y - settings.flask.height });
     const color = settings.elixirs[flask.topColor];
-    this.wisps.push(new Wisp(from, () => this.heroine.center, color, this.effects));
+    this.wisps.push(new Wisp(from, () => this.cauldron.center, color, this.effects));
   }
 
   updateWisps(dt) {
@@ -140,17 +129,23 @@ export class GameScene {
     // Flasks that already have a cork, without those whose magic is still on its way.
     const ready = this.flasks.filter(({ cork }) => cork).length - flying.length;
     const total = this.content.join('').length / CAPACITY;
-    this.heroine.receive(last.color, ready / total);
+    this.cauldron.receive(last.color, ready / total);
   }
 
-  /** The hand helps at the start and when the player does not know what to do. */
+  /**
+   * The hand shows the next move once: right after the start and then
+   * every few seconds, until the player taps.
+   */
   updateHint(dt) {
     this.hand.update(dt);
-    if (this.hand.visible || this.pours.length > 0) return;
-    const isWaiting = this.state === 'playing' && this.idleTime > settings.timing.hint;
-    if (this.state !== 'ready' && !isWaiting) return;
+    const isWaiting = this.state === 'ready' || this.state === 'playing';
+    if (!isWaiting || this.hand.visible || this.pours.length > 0) return;
+    this.hintTimer -= dt;
+    // While the adviser is still thinking, the hand waits.
+    if (this.hintTimer > 0 || !this.adviser.moves) return;
+    this.hintTimer = settings.timing.hint;
     const middle = settings.flask.height * 0.45;
-    const points = hintTaps(this.content, this.selected).map((index) => () => {
+    const points = this.adviser.taps(this.selected).map((index) => () => {
       const { x, y } = this.flasks[index].home;
       return { x, y: y - middle };
     });
@@ -158,18 +153,30 @@ export class GameScene {
   }
 
   handleTap(index) {
-    const flask = this.flasks[index];
     if (this.selected === null) {
-      if (this.content[index] === '' || isComplete(this.content[index])) flask.shake();
-      else this.select(index);
+      this.trySelect(index);
       return;
     }
     if (this.selected === index) {
+      // The same touch of glass, but lower.
+      sound.play('take', { rate: 0.8 });
       this.select(null);
       return;
     }
-    if (pourSize(this.content[this.selected], this.content[index]) === 0) flask.shake();
+    // If the elixirs do not match, the player probably wants to take this flask instead.
+    if (pourSize(this.content[this.selected], this.content[index]) === 0) this.trySelect(index);
     else this.startPour(this.selected, index);
+  }
+
+  /** Empty and finished flasks cannot be taken. */
+  trySelect(index) {
+    if (this.content[index] === '' || isComplete(this.content[index])) {
+      sound.play('wrong');
+      this.flasks[index].shake();
+    } else {
+      sound.play('take');
+      this.select(index);
+    }
   }
 
   select(index) {
@@ -181,6 +188,7 @@ export class GameScene {
   startPour(from, to) {
     const size = pourSize(this.content[from], this.content[to]);
     this.content = pour(this.content, from, to);
+    this.adviser = new Adviser(this.content);
     const source = this.flasks[from];
     const target = this.flasks[to];
     // The flask comes from its own side. From above or below it leans away from the edge.
@@ -200,8 +208,7 @@ export class GameScene {
     this.idleTime += dt;
 
     const { idle, gameTime } = settings.timing;
-    if (isSolved(this.content)) this.finishTimer += dt;
-    else if (usefulMoves(this.content).length === 0) this.finishTimer += dt;
+    if (isSolved(this.content) || this.adviser.isStuck) this.finishTimer += dt;
     else if (this.idleTime > idle || this.playTime > gameTime) this.finish('lose');
     if (this.finishTimer > END_DELAY) this.finish(isSolved(this.content) ? 'win' : 'lose');
   }
@@ -211,6 +218,8 @@ export class GameScene {
     this.endTimer = result === 'win' ? version.delayWin : version.delayLose;
     this.hand.hide();
     this.select(null);
-    if (result === 'win') this.heroine.breakSpell();
+    sound.stopLoop('music');
+    if (result === 'win') this.cauldron.startMagic();
+    else sound.play('lose');
   }
 }

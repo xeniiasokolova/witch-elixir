@@ -20,6 +20,8 @@ export class Liquid {
   /** From 0 to 1, rings around the place where the stream falls. */
   ripple = 0;
   time = Math.random() * 100;
+  /** The tilt and the layers of the last calculation. */
+  layersState = '';
 
   constructor() {
     this.uniforms = new UniformGroup({
@@ -59,13 +61,22 @@ export class Liquid {
     if (!this.view.visible) return;
 
     const values = this.uniforms.uniforms;
-    const up = skyDirection(angle);
     values.uTime = this.time;
-    values.uUp[0] = up.x;
-    values.uUp[1] = up.y;
     values.uWave = calm + active * this.activity;
     values.uRipple = this.ripple;
+    this.updateLayers(layers, angle);
+  }
 
+  /** The levels take many calculations, so they are found only when something has changed. */
+  updateLayers(layers, angle) {
+    const state = `${angle} ${layers.map(({ color, volume }) => color + volume)}`;
+    if (state === this.layersState) return;
+    this.layersState = state;
+
+    const values = this.uniforms.uniforms;
+    const up = skyDirection(angle);
+    values.uUp[0] = up.x;
+    values.uUp[1] = up.y;
     let volume = 0;
     for (let i = 0; i < CAPACITY; i++) {
       // Missing layers repeat the last one and stay invisible.
@@ -77,11 +88,6 @@ export class Liquid {
       values[`uColor${i}`].set(shaderColor(layer.color));
     }
     values.uTop = values.uLevels[CAPACITY - 1];
-  }
-
-  destroy() {
-    // The geometry and the program are shared by all flasks and stay for the next game.
-    this.view.destroy();
   }
 }
 

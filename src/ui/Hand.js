@@ -1,18 +1,17 @@
-import { Container, Graphics, Texture } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import { settings } from '../settings';
 import { clamp, ease, lerp } from '../utils/math';
-import { createPicture } from '../utils/picture';
-import { createCanvas, drawVolume } from '../utils/volume';
+import { paintPicture } from '../utils/picture';
+import { drawVolume } from '../utils/volume';
 
 // The origin is the tip of the finger.
 const AREA = { left: -50, top: -20, width: 130, height: 150, resolution: 2 };
-const MOVE_TIME = 0.45;
-const TAP_TIME = 0.4;
-const PAUSE = 0.7;
+const MOVE_TIME = 0.5;
+const TAP_TIME = 0.45;
+// The hand stays for a moment after each tap, so it is clear which flask it was.
+const REST_TIME = 0.25;
 
-let texture = null;
-
-/** Shows which flasks to tap, one after another, again and again. */
+/** Shows once which flasks to tap, one after another. */
 export class Hand {
   view = new Container();
   ring = new Graphics().circle(0, 0, 30).stroke({ color: settings.colors.text, width: 6 });
@@ -21,8 +20,7 @@ export class Hand {
   time = 0;
 
   constructor() {
-    texture ??= drawHand();
-    this.finger = createPicture(texture, AREA);
+    this.finger = paintPicture(AREA, drawHand, settings.colors);
     this.finger.rotation = -0.35;
     this.view.addChild(this.ring, this.finger);
     this.hide();
@@ -46,32 +44,35 @@ export class Hand {
   update(dt) {
     if (!this.visible) return;
     this.time += dt;
-    const step = MOVE_TIME + TAP_TIME;
-    const total = step * this.points.length + PAUSE;
-    const time = this.time % total;
-    const index = Math.min(this.points.length - 1, Math.floor(time / step));
-    const inStep = time - index * step;
+    const step = MOVE_TIME + TAP_TIME + REST_TIME;
+    const total = step * this.points.length;
+    if (this.time >= total) {
+      this.hide();
+      return;
+    }
+    const index = Math.floor(this.time / step);
+    const inStep = this.time - index * step;
 
     const to = this.points[index]();
     // The first point is reached from a place a little below it.
     const from = index > 0 ? this.points[index - 1]() : { x: to.x + 50, y: to.y + 80 };
     const near = ease(clamp(inStep / MOVE_TIME, 0, 1));
-    this.view.position.set(lerp(from.x, to.x, near), lerp(from.y, to.y, near));
+    // On the way to the next flask the hand goes up, so it does not point at others.
+    const arc = index > 0 ? Math.sin(near * Math.PI) * 70 : 0;
+    this.view.position.set(lerp(from.x, to.x, near), lerp(from.y, to.y, near) - arc);
 
     // The finger is pressed and released, a ring runs from the touched point.
     const tap = clamp((inStep - MOVE_TIME) / TAP_TIME, 0, 1);
-    this.finger.scale.set(1 - Math.sin(tap * Math.PI) * 0.16);
+    this.finger.scale.set(1 - Math.sin(tap * Math.PI) * 0.18);
     this.ring.visible = tap > 0 && tap < 1;
-    this.ring.scale.set(0.3 + tap);
+    this.ring.scale.set(0.4 + tap * 1.5);
     this.ring.alpha = 1 - tap;
-    this.view.alpha = Math.min(1, time / 0.2, (total - time) / 0.25);
+    this.view.alpha = Math.min(1, this.time / 0.2, (total - this.time) / 0.2);
     this.view.visible = true;
   }
 }
 
-function drawHand() {
-  const { canvas, context } = createCanvas(AREA);
-  const { glove, gloveShade, cuff, cuffShade, text, textOutline } = settings.colors;
+function drawHand(context, { glove, gloveShade, cuff, cuffShade, text, textOutline }) {
   const hand = new Path2D();
   // The finger that points, three bent ones, the palm and the thumb.
   hand.roundRect(-10, 0, 21, 70, 10.5);
@@ -108,5 +109,4 @@ function drawHand() {
     context.lineTo(x, y + 22);
     context.stroke();
   }
-  return Texture.from(canvas);
 }

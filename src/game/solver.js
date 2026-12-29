@@ -10,12 +10,14 @@ function countBlocks(state) {
 }
 
 /**
- * Returns the shortest list of moves, or null if the state cannot be solved.
+ * Looks for the shortest list of moves, the result is null if the state cannot be solved.
  * Every color ends as one block for each full flask, so the difference tells how many
- * moves are needed at least (the A* search). States with the smallest total go first,
- * and the answer is found quickly enough to show a hint during the game.
+ * moves are needed at least (the A* search). States with the smallest total go first.
+ *
+ * It is a generator that pauses after every state, so the game can continue the search
+ * in the next frame instead of freezing.
  */
-export function solve(start) {
+export function* search(start) {
   // The order of the flasks does not matter, so sorted states are compared.
   const key = (state) => [...state].sort().join('|');
   const goal = start.join('').length / CAPACITY;
@@ -39,7 +41,16 @@ export function solve(start) {
         seen.set(key(result), moves.length + 1);
         add(result, [...moves, move]);
       }
+      yield;
     }
   }
   return null;
+}
+
+/** The whole search at once, for the tools. */
+export function solve(start) {
+  const steps = search(start);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
 }

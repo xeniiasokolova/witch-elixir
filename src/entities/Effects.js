@@ -1,4 +1,5 @@
 import { Container, Sprite, Texture } from 'pixi.js';
+import { settings } from '../settings';
 
 const MAX_PARTICLES = 260;
 
@@ -23,6 +24,32 @@ export class Effects {
       life: 1.7 + Math.random() * 1.1,
       from: 0.32,
       to: 1.15 + Math.random() * 0.5,
+      alpha,
+    });
+  }
+
+  /** The same vapor, but it starts at the liquid and leaves the flask through its neck. */
+  flaskVapor(flask, color, alpha) {
+    const { height, bodyWidth, neckWidth } = settings.flask;
+    const start = flask.surfaceHeight - 6;
+    const speed = 52 + Math.random() * 30;
+    const inside = (height - start) / speed;
+    this.emit(0, 0, {
+      shape: 'puff',
+      color,
+      flask,
+      start,
+      height: start,
+      offset: spread(bodyWidth * 0.32),
+      neckShare: (neckWidth * 0.18) / (bodyWidth * 0.32),
+      speedX: spread(7),
+      speedY: -speed,
+      sway: 16,
+      // Visible right above the surface.
+      appear: 18,
+      life: inside + 1.2 + Math.random() * 0.8,
+      from: 0.36,
+      to: 1.25,
       alpha,
     });
   }
@@ -59,7 +86,7 @@ export class Effects {
     }
   }
 
-  /** The trail of the magic that flies to the frog. */
+  /** The trail of the magic that flies to the cauldron. */
   trail(x, y, color) {
     this.emit(x + spread(9), y + spread(9), {
       shape: 'puff',
@@ -83,7 +110,7 @@ export class Effects {
     });
   }
 
-  /** A spark that rises next to the frog. */
+  /** A spark that rises above the cauldron. */
   twinkle(x, y, radius, color) {
     this.emit(x + spread(radius * 1.2), y - Math.random() * radius, {
       shape: 'spark',
@@ -98,7 +125,7 @@ export class Effects {
     });
   }
 
-  /** The spell is broken: a cloud in all colors and a lot of sparks. */
+  /** The final magic: a cloud in all colors and a lot of sparks. */
   burst(x, y, colors) {
     for (let i = 0; i < 18; i++) {
       const angle = (i / 18) * Math.PI * 2;
@@ -130,6 +157,7 @@ export class Effects {
     sprite.rotation = Math.random() * Math.PI * 2;
     const particle = { sprite, x, y, age: 0, phase: Math.random() * 6, ...options };
     this.particles.push(particle);
+    if (particle.flask) this.moveInside(particle, 0);
     // Placed at once, otherwise it would flash in the corner for one frame.
     this.place(particle);
     sprite.visible = true;
@@ -143,28 +171,45 @@ export class Effects {
         this.pool.push(particle.sprite);
         return false;
       }
-      particle.speedY += (particle.gravity ?? 0) * dt;
-      particle.x += particle.speedX * dt;
-      particle.y += particle.speedY * dt;
+      if (particle.flask) this.moveInside(particle, dt);
+      else {
+        particle.speedY += (particle.gravity ?? 0) * dt;
+        particle.x += particle.speedX * dt;
+        particle.y += particle.speedY * dt;
+      }
       if (particle.shape === 'puff') particle.sprite.rotation += 0.25 * dt;
       this.place(particle);
       return true;
     });
   }
 
-  place({ sprite, x, y, age, life, from, to, alpha, phase, sway = 0 }) {
+  /** Inside of a flask the vapor moves together with it and gets narrower to the neck. */
+  moveInside(particle, dt) {
+    const { flask, start, offset, neckShare } = particle;
+    const top = settings.flask.height;
+    particle.height -= particle.speedY * dt;
+    const share = Math.min(1, (particle.height - start) / (top - start));
+    particle.x = flask.view.x + offset * (1 + (neckShare - 1) * share);
+    particle.y = flask.view.y - particle.height;
+    // Outside it floats freely. In a tilted flask it melts at once.
+    if (Math.abs(flask.angle) > 0.12) particle.life = Math.min(particle.life, particle.age + 0.15);
+    else if (share < 1) return;
+    particle.flask = null;
+  }
+
+  place({ sprite, x, y, age, life, from, to, alpha, phase, sway = 0, appear = 6 }) {
     const share = age / life;
     sprite.position.set(x + Math.sin(age * 2.2 + phase) * sway * share, y);
     sprite.scale.set(from + (to - from) * share);
     // Appears quickly and melts slowly.
-    sprite.alpha = alpha * Math.min(1, share * 6) * (1 - share);
+    sprite.alpha = alpha * Math.min(1, share * appear) * (1 - share);
   }
 }
 
 const spread = (size) => (Math.random() * 2 - 1) * size;
 
 let textures;
-/** The pictures are drawn once and shared by all games. */
+/** The pictures are drawn once and shared by all scenes. */
 function getTextures() {
   textures ??= {
     // Several soft spots together make an uneven cloud.

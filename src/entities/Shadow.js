@@ -1,7 +1,7 @@
 import { Graphics } from 'pixi.js';
 import { settings } from '../settings';
 
-/** A soft shadow below a flask or the frog. It fades when the owner goes away. */
+/** A soft shadow below a flask. It fades when the flask goes away. */
 export class Shadow {
   constructor() {
     this.view = new Graphics();
@@ -13,7 +13,7 @@ export class Shadow {
     }
   }
 
-  /** home is the place of the shadow, width and view belong to what throws it. */
+  /** home is the place of the shadow, width and view belong to the flask. */
   update(home, width, view) {
     this.view.position.copyFrom(home);
     this.view.scale.x = width / 200;

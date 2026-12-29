@@ -1,7 +1,7 @@
 import { settings } from '../settings';
 import { ease } from '../utils/math';
 
-/** Magic of a finished elixir: it leaves the flask and flies to the frog. */
+/** Magic of a finished elixir: it leaves the flask and flies to the cauldron. */
 export class Wisp {
   time = 0;
   trailTimer = 0;

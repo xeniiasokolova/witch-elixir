@@ -22,7 +22,6 @@ export const network = {
 
   gameReady: () => window.gameReady?.(),
   gameEnd: () => window.gameEnd?.(),
-  gameRetry: () => window.gameRetry?.(),
 
   openStore() {
     if (window.install) window.install();

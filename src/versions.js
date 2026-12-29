@@ -12,7 +12,7 @@ export const versions = [
     // The "play now" button under the logo during the game.
     playButton: true,
     // Seconds between the end of the game and the packshot or the misclick layer.
-    // The princess needs a moment to appear, so the victory takes longer.
+    // The witch needs a moment for her joy, so the victory takes longer.
     delayWin: 3,
     delayLose: 1,
   },

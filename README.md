@@ -1,6 +1,6 @@
-# Frog Elixir
+# Witch Elixir
 
-A playable ad in the liquid sort genre. The princess was turned into a frog. Sort the elixirs so that every flask holds a single color, and the spell is broken.
+A playable ad in the liquid sort genre. The witch stirs her brew and waits for the elixirs, but they are all mixed up. Sort them so that every flask holds a single color, and the magic works.
 
 Work in progress.
 

@@ -15,7 +15,6 @@ export const defaults = {
   // Progress of the game. Most networks do not ask for it.
   gameReady() {},
   gameEnd() {},
-  gameRetry() {},
 
   openStore() {},
 };

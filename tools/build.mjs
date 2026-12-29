@@ -9,7 +9,7 @@ import { build } from 'vite';
 import { versions } from '../src/versions.js';
 import { networks } from './networks.mjs';
 
-const PLAYABLE = 'frog_elixir';
+const PLAYABLE = 'witch_elixir';
 const MAX_SIZE = 5;
 // No network accepts requests, redirects or saved data.
 const FORBIDDEN = ['XMLHttpRequest', 'window.location', 'localStorage', 'import.meta'];
